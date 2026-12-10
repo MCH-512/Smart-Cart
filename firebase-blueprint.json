@@ -1,0 +1,426 @@
+{
+  "entities": {
+    "Household": {
+      "title": "Household",
+      "description": "Shared family workspace for SmartCart AI grocery lists, catalog extensions, notifications, and monthly budget tracking.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the household owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the family household.",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["TND", "EUR", "USD"]
+        },
+        "monthlyBudget": {
+          "type": "number",
+          "description": "Monthly target budget in household currency."
+        },
+        "defaultStore": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50,
+          "pattern": "^[A-Z0-9_]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerUid", "name", "currency", "monthlyBudget", "defaultStore", "createdAt", "updatedAt"]
+    },
+    "AuthMember": {
+      "title": "AuthMember",
+      "description": "Authorized Firebase Auth account linked to a family household.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "role": {
+          "type": "string",
+          "enum": ["owner", "member"]
+        },
+        "joinedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "role", "joinedAt"]
+    },
+    "ShoppingItem": {
+      "title": "ShoppingItem",
+      "description": "Active grocery list and cart item synchronized across the 4 family profiles.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "nameDerja": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "qty": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "price": {
+          "type": "number"
+        },
+        "rayonCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50,
+          "pattern": "^[A-Z0-9_]+$"
+        },
+        "storeCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50,
+          "pattern": "^[A-Z0-9_]+$"
+        },
+        "checked": {
+          "type": "boolean"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "addedByProfile": {
+          "type": "string",
+          "enum": ["papa_mahmoud", "maman_darine", "douaa", "malek"]
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["name", "qty", "unit", "price", "rayonCode", "storeCode", "checked", "addedByProfile", "authorUid", "createdAt", "updatedAt"]
+    },
+    "CustomRayon": {
+      "title": "CustomRayon",
+      "description": "User-enriched supermarket aisle added from the frontend.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 50,
+          "pattern": "^[A-Z0-9_]+$"
+        },
+        "nameFr": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "nameDerja": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "emoji": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 12
+        },
+        "color": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "order": {
+          "type": "number"
+        },
+        "descriptionFr": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["code", "nameFr", "emoji", "color", "order", "authorUid", "createdAt"]
+    },
+    "CustomProduit": {
+      "title": "CustomProduit",
+      "description": "User-enriched product added to a rayon catalog from the frontend.",
+      "type": "object",
+      "properties": {
+        "nameFr": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "nameDerja": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "rayonCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50,
+          "pattern": "^[A-Z0-9_]+$"
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "avgPrice": {
+          "type": "number"
+        },
+        "keywords": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["nameFr", "rayonCode", "unit", "avgPrice", "authorUid", "createdAt"]
+    },
+    "FamilyNotification": {
+      "title": "FamilyNotification",
+      "description": "Real-time notification synchronized across Papa Mahmoud, Maman Darine, Douaa, and Malek.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 280
+        },
+        "type": {
+          "type": "string",
+          "enum": ["item_added", "item_checked", "item_removed", "rayon_added", "checkout", "budget_alert"]
+        },
+        "actorProfile": {
+          "type": "string",
+          "enum": ["papa_mahmoud", "maman_darine", "douaa", "malek"]
+        },
+        "readByProfiles": {
+          "type": "array"
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["title", "message", "type", "actorProfile", "readByProfiles", "authorUid", "createdAt", "updatedAt"]
+    },
+    "PurchaseRecord": {
+      "title": "PurchaseRecord",
+      "description": "Completed grocery checkout record for monthly budget and category spending charts.",
+      "type": "object",
+      "properties": {
+        "profileId": {
+          "type": "string",
+          "enum": ["papa_mahmoud", "maman_darine", "douaa", "malek"]
+        },
+        "storeCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50,
+          "pattern": "^[A-Z0-9_]+$"
+        },
+        "totalAmount": {
+          "type": "number"
+        },
+        "itemCount": {
+          "type": "number"
+        },
+        "monthKey": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^[0-9]{4}-[0-9]{2}$"
+        },
+        "categoryTotals": {
+          "type": "object"
+        },
+        "itemsSummary": {
+          "type": "array"
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "purchasedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["profileId", "storeCode", "totalAmount", "itemCount", "monthKey", "categoryTotals", "itemsSummary", "authorUid", "purchasedAt"]
+    },
+    "MealPlanSlot": {
+      "title": "MealPlanSlot",
+      "description": "Shared household meal planner slot synchronized across devices and family profiles.",
+      "type": "object",
+      "properties": {
+        "day": {
+          "type": "string",
+          "enum": ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
+        },
+        "mealSlot": {
+          "type": "string",
+          "enum": ["petit_dejeuner", "dejeuner", "diner", "dessert"]
+        },
+        "recipe": {
+          "type": "object"
+        },
+        "updatedByProfile": {
+          "type": "string",
+          "enum": ["papa_mahmoud", "maman_darine", "douaa", "malek"]
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["day", "mealSlot", "recipe", "updatedByProfile", "authorUid", "createdAt", "updatedAt"]
+    },
+    "CustomRecipe": {
+      "title": "CustomRecipe",
+      "description": "Shared family recipe (AI-generated, extracted, or remixed) synchronized across household devices.",
+      "type": "object",
+      "properties": {
+        "recipe": {
+          "type": "object"
+        },
+        "addedByProfile": {
+          "type": "string",
+          "enum": ["papa_mahmoud", "maman_darine", "douaa", "malek"]
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["recipe", "addedByProfile", "authorUid", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/households/{householdId}": {
+      "schema": { "$ref": "#/entities/Household" },
+      "description": "Family household root configuration and monthly budget settings."
+    },
+    "/households/{householdId}/authMembers/{memberUid}": {
+      "schema": { "$ref": "#/entities/AuthMember" },
+      "description": "Authorized Google Auth accounts belonging to the household."
+    },
+    "/households/{householdId}/items/{itemId}": {
+      "schema": { "$ref": "#/entities/ShoppingItem" },
+      "description": "Live shared shopping list and cart items."
+    },
+    "/households/{householdId}/customRayons/{rayonCode}": {
+      "schema": { "$ref": "#/entities/CustomRayon" },
+      "description": "User-created supermarket aisles."
+    },
+    "/households/{householdId}/customProduits/{produitId}": {
+      "schema": { "$ref": "#/entities/CustomProduit" },
+      "description": "User-created catalog products."
+    },
+    "/households/{householdId}/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/FamilyNotification" },
+      "description": "Real-time notifications synchronized across family member profiles."
+    },
+    "/households/{householdId}/purchases/{purchaseId}": {
+      "schema": { "$ref": "#/entities/PurchaseRecord" },
+      "description": "Historical checkout records used for monthly budget and category charts."
+    },
+    "/households/{householdId}/mealPlanSlots/{slotId}": {
+      "schema": { "$ref": "#/entities/MealPlanSlot" },
+      "description": "Shared weekly meal planner slots synchronized across all household devices."
+    },
+    "/households/{householdId}/customRecipes/{recipeId}": {
+      "schema": { "$ref": "#/entities/CustomRecipe" },
+      "description": "Shared household library of AI-generated, remixed, and extracted recipes."
+    }
+  }
+}

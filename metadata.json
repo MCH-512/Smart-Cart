@@ -1,0 +1,8 @@
+{
+  "name": "SmartCart Famille",
+  "description": "Application familiale de courses intelligentes, rayons enrichissables, panier temps réel et suivi du budget mensuel synchronisé avec Firebase et Google Sheets.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

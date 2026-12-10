@@ -1,0 +1,359 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------------- Global Helpers ----------------
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidProfile(profileId) {
+      return profileId in ['papa_mahmoud', 'maman_darine', 'douaa', 'malek'];
+    }
+
+    function isHouseholdOwner(householdId) {
+      return isSignedIn() && householdId == request.auth.uid;
+    }
+
+    function isHouseholdMember(householdId) {
+      return isSignedIn() && (
+        householdId == request.auth.uid ||
+        exists(/databases/$(database)/documents/households/$(householdId)/authMembers/$(request.auth.uid))
+      );
+    }
+
+    // ---------------- Validation Blueprints ----------------
+
+    function isValidHousehold(data) {
+      return data.keys().hasAll(['ownerUid', 'name', 'currency', 'monthlyBudget', 'defaultStore', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'name', 'currency', 'monthlyBudget', 'defaultStore', 'createdAt', 'updatedAt'])
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 && data.ownerUid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 60
+        && data.currency in ['TND', 'EUR', 'USD']
+        && (data.monthlyBudget is int || data.monthlyBudget is float) && data.monthlyBudget >= 0 && data.monthlyBudget <= 100000
+        && data.defaultStore is string && data.defaultStore.size() >= 1 && data.defaultStore.size() <= 50 && data.defaultStore.matches('^[A-Z0-9_]+$')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAuthMember(data, memberUid) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'joinedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'role', 'joinedAt'])
+        && data.uid == memberUid
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.role in ['owner', 'member']
+        && data.joinedAt is timestamp;
+    }
+
+    function isValidShoppingItem(data) {
+      return data.keys().hasAll(['name', 'qty', 'unit', 'price', 'rayonCode', 'storeCode', 'checked', 'addedByProfile', 'authorUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'nameDerja', 'qty', 'unit', 'price', 'rayonCode', 'storeCode', 'checked', 'note', 'addedByProfile', 'authorUid', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && (!('nameDerja' in data) || (data.nameDerja is string && data.nameDerja.size() <= 120))
+        && (data.qty is int || data.qty is float) && data.qty > 0 && data.qty <= 9999
+        && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 30
+        && (data.price is int || data.price is float) && data.price >= 0 && data.price <= 99999
+        && data.rayonCode is string && data.rayonCode.size() >= 1 && data.rayonCode.size() <= 50 && data.rayonCode.matches('^[A-Z0-9_]+$')
+        && data.storeCode is string && data.storeCode.size() >= 1 && data.storeCode.size() <= 50 && data.storeCode.matches('^[A-Z0-9_]+$')
+        && data.checked is bool
+        && (!('note' in data) || (data.note is string && data.note.size() <= 300))
+        && isValidProfile(data.addedByProfile)
+        && data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 && data.authorUid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCustomRayon(data, rayonCode) {
+      return data.keys().hasAll(['code', 'nameFr', 'emoji', 'color', 'order', 'authorUid', 'createdAt'])
+        && data.keys().hasOnly(['code', 'nameFr', 'nameDerja', 'emoji', 'color', 'order', 'descriptionFr', 'authorUid', 'createdAt'])
+        && data.code == rayonCode
+        && data.code is string && data.code.size() >= 2 && data.code.size() <= 50 && data.code.matches('^[A-Z0-9_]+$')
+        && data.nameFr is string && data.nameFr.size() >= 1 && data.nameFr.size() <= 80
+        && (!('nameDerja' in data) || (data.nameDerja is string && data.nameDerja.size() <= 80))
+        && data.emoji is string && data.emoji.size() >= 1 && data.emoji.size() <= 12
+        && data.color is string && data.color.size() >= 4 && data.color.size() <= 20
+        && (data.order is int || data.order is float) && data.order >= 1 && data.order <= 999
+        && (!('descriptionFr' in data) || (data.descriptionFr is string && data.descriptionFr.size() <= 160))
+        && data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCustomProduit(data) {
+      return data.keys().hasAll(['nameFr', 'rayonCode', 'unit', 'avgPrice', 'authorUid', 'createdAt'])
+        && data.keys().hasOnly(['nameFr', 'nameDerja', 'rayonCode', 'unit', 'avgPrice', 'keywords', 'authorUid', 'createdAt'])
+        && data.nameFr is string && data.nameFr.size() >= 1 && data.nameFr.size() <= 120
+        && (!('nameDerja' in data) || (data.nameDerja is string && data.nameDerja.size() <= 120))
+        && data.rayonCode is string && data.rayonCode.size() >= 1 && data.rayonCode.size() <= 50 && data.rayonCode.matches('^[A-Z0-9_]+$')
+        && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 30
+        && (data.avgPrice is int || data.avgPrice is float) && data.avgPrice >= 0 && data.avgPrice <= 99999
+        && (!('keywords' in data) || (data.keywords is string && data.keywords.size() <= 200))
+        && data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128
+        && data.createdAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['title', 'message', 'type', 'actorProfile', 'readByProfiles', 'authorUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'message', 'type', 'actorProfile', 'readByProfiles', 'authorUid', 'createdAt', 'updatedAt'])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 280
+        && data.type in ['item_added', 'item_checked', 'item_removed', 'rayon_added', 'checkout', 'budget_alert']
+        && isValidProfile(data.actorProfile)
+        && data.readByProfiles is list && data.readByProfiles.size() <= 4
+        && (data.readByProfiles.size() == 0 || isValidProfile(data.readByProfiles[0]))
+        && data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPurchase(data) {
+      return data.keys().hasAll(['profileId', 'storeCode', 'totalAmount', 'itemCount', 'monthKey', 'categoryTotals', 'itemsSummary', 'authorUid', 'purchasedAt'])
+        && data.keys().hasOnly(['profileId', 'storeCode', 'totalAmount', 'itemCount', 'monthKey', 'categoryTotals', 'itemsSummary', 'authorUid', 'purchasedAt'])
+        && isValidProfile(data.profileId)
+        && data.storeCode is string && data.storeCode.size() >= 1 && data.storeCode.size() <= 50 && data.storeCode.matches('^[A-Z0-9_]+$')
+        && (data.totalAmount is int || data.totalAmount is float) && data.totalAmount >= 0 && data.totalAmount <= 999999
+        && (data.itemCount is int || data.itemCount is float) && data.itemCount >= 1 && data.itemCount <= 500
+        && data.monthKey is string && data.monthKey.size() == 7 && data.monthKey.matches('^[0-9]{4}-[0-9]{2}$')
+        && data.categoryTotals is map && data.categoryTotals.size() <= 40
+        && data.itemsSummary is list && data.itemsSummary.size() >= 1 && data.itemsSummary.size() <= 60
+        && data.itemsSummary[0] is map
+        && data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128
+        && data.purchasedAt is timestamp;
+    }
+
+    function isValidRecipeData(r) {
+      return r is map
+        && r.keys().hasAll(['id', 'title', 'subtitle', 'mealSlot', 'cuisine', 'prepMinutes', 'cookMinutes', 'isExpress', 'servings', 'difficulty', 'ingredients', 'steps', 'culinaryTip'])
+        && r.keys().hasOnly(['id', 'title', 'subtitle', 'mealSlot', 'cuisine', 'prepMinutes', 'cookMinutes', 'isExpress', 'servings', 'difficulty', 'ingredients', 'steps', 'culinaryTip', 'isAiGenerated', 'estimatedCostTnd'])
+        && r.id is string && r.id.size() >= 1 && r.id.size() <= 128
+        && r.title is string && r.title.size() >= 1 && r.title.size() <= 120
+        && r.subtitle is string && r.subtitle.size() <= 240
+        && r.mealSlot in ['petit_dejeuner', 'dejeuner', 'diner', 'dessert']
+        && r.cuisine in ['tunisienne', 'marocaine', 'asiatique', 'francaise', 'turque']
+        && (r.prepMinutes is int || r.prepMinutes is float) && r.prepMinutes >= 0 && r.prepMinutes <= 600
+        && (r.cookMinutes is int || r.cookMinutes is float) && r.cookMinutes >= 0 && r.cookMinutes <= 600
+        && r.isExpress is bool
+        && (r.servings is int || r.servings is float) && r.servings >= 1 && r.servings <= 24
+        && r.difficulty in ['Facile', 'Moyen']
+        && r.ingredients is list && r.ingredients.size() >= 1 && r.ingredients.size() <= 35 && r.ingredients[0] is map
+        && r.steps is list && r.steps.size() >= 1 && r.steps.size() <= 25 && r.steps[0] is string
+        && r.culinaryTip is string && r.culinaryTip.size() <= 400
+        && (!('isAiGenerated' in r) || r.isAiGenerated is bool)
+        && (!('estimatedCostTnd' in r) || ((r.estimatedCostTnd is int || r.estimatedCostTnd is float) && r.estimatedCostTnd >= 0 && r.estimatedCostTnd <= 10000));
+    }
+
+    function isValidMealPlanSlot(data) {
+      return data.keys().hasAll(['day', 'mealSlot', 'recipe', 'updatedByProfile', 'authorUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['day', 'mealSlot', 'recipe', 'updatedByProfile', 'authorUid', 'createdAt', 'updatedAt'])
+        && data.day in ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche']
+        && data.mealSlot in ['petit_dejeuner', 'dejeuner', 'diner', 'dessert']
+        && isValidRecipeData(data.recipe)
+        && isValidProfile(data.updatedByProfile)
+        && data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 && data.authorUid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCustomRecipe(data) {
+      return data.keys().hasAll(['recipe', 'addedByProfile', 'authorUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['recipe', 'addedByProfile', 'authorUid', 'createdAt', 'updatedAt'])
+        && isValidRecipeData(data.recipe)
+        && isValidProfile(data.addedByProfile)
+        && data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 && data.authorUid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ---------------- Connection Probe ----------------
+
+    match /test/connection {
+      allow get: if isSignedIn();
+    }
+
+    // ---------------- Households ----------------
+
+    match /households/{householdId} {
+      allow get: if isValidId(householdId) && isHouseholdMember(householdId);
+      allow list: if isSignedIn() && existing().ownerUid == request.auth.uid;
+      allow create: if isValidId(householdId)
+        && isHouseholdOwner(householdId)
+        && isValidHousehold(incoming())
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(householdId)
+        && isHouseholdOwner(householdId)
+        && isValidHousehold(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'currency', 'monthlyBudget', 'defaultStore', 'updatedAt']);
+      allow delete: if false;
+
+      // Authorized Members
+      match /authMembers/{memberUid} {
+        allow get: if isValidId(householdId) && isValidId(memberUid) && isHouseholdMember(householdId);
+        allow list: if isHouseholdOwner(householdId);
+        allow create: if isValidId(householdId) && isValidId(memberUid)
+          && isHouseholdOwner(householdId)
+          && isValidAuthMember(incoming(), memberUid)
+          && incoming().joinedAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(householdId) && isValidId(memberUid) && isHouseholdOwner(householdId);
+      }
+
+      // Live Shopping Items
+      match /items/{itemId} {
+        allow get: if isValidId(householdId) && isValidId(itemId) && isHouseholdMember(householdId);
+        allow list: if isHouseholdMember(householdId);
+        allow create: if isValidId(householdId) && isValidId(itemId)
+          && isHouseholdMember(householdId)
+          && isValidShoppingItem(incoming())
+          && incoming().authorUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(householdId) && isValidId(itemId)
+          && isHouseholdMember(householdId)
+          && isValidShoppingItem(incoming())
+          && incoming().authorUid == existing().authorUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['checked', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'nameDerja', 'qty', 'unit', 'price', 'rayonCode', 'storeCode', 'checked', 'note', 'updatedAt'])
+          );
+        allow delete: if isValidId(householdId) && isValidId(itemId) && isHouseholdMember(householdId);
+      }
+
+      // User-Enriched Rayons
+      match /customRayons/{rayonCode} {
+        allow get: if isValidId(householdId) && isValidId(rayonCode) && isHouseholdMember(householdId);
+        allow list: if isHouseholdMember(householdId);
+        allow create: if isValidId(householdId) && isValidId(rayonCode)
+          && isHouseholdMember(householdId)
+          && isValidCustomRayon(incoming(), rayonCode)
+          && incoming().authorUid == request.auth.uid
+          && incoming().createdAt == request.time;
+        allow update: if isValidId(householdId) && isValidId(rayonCode)
+          && isHouseholdMember(householdId)
+          && isValidCustomRayon(incoming(), rayonCode)
+          && incoming().authorUid == existing().authorUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['nameFr', 'nameDerja', 'emoji', 'color', 'order', 'descriptionFr']);
+        allow delete: if isValidId(householdId) && isValidId(rayonCode) && isHouseholdMember(householdId);
+      }
+
+      // User-Enriched Products
+      match /customProduits/{produitId} {
+        allow get: if isValidId(householdId) && isValidId(produitId) && isHouseholdMember(householdId);
+        allow list: if isHouseholdMember(householdId);
+        allow create: if isValidId(householdId) && isValidId(produitId)
+          && isHouseholdMember(householdId)
+          && isValidCustomProduit(incoming())
+          && incoming().authorUid == request.auth.uid
+          && incoming().createdAt == request.time;
+        allow update: if isValidId(householdId) && isValidId(produitId)
+          && isHouseholdMember(householdId)
+          && isValidCustomProduit(incoming())
+          && incoming().authorUid == existing().authorUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['nameFr', 'nameDerja', 'rayonCode', 'unit', 'avgPrice', 'keywords']);
+        allow delete: if isValidId(householdId) && isValidId(produitId) && isHouseholdMember(householdId);
+      }
+
+      // Synchronized Family Notifications
+      match /notifications/{notifId} {
+        allow get: if isValidId(householdId) && isValidId(notifId) && isHouseholdMember(householdId);
+        allow list: if isHouseholdMember(householdId);
+        allow create: if isValidId(householdId) && isValidId(notifId)
+          && isHouseholdMember(householdId)
+          && isValidNotification(incoming())
+          && incoming().authorUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(householdId) && isValidId(notifId)
+          && isHouseholdMember(householdId)
+          && isValidNotification(incoming())
+          && incoming().authorUid == existing().authorUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['readByProfiles', 'updatedAt']);
+        allow delete: if isValidId(householdId) && isValidId(notifId) && isHouseholdMember(householdId);
+      }
+
+      // Monthly Purchase History (Immutable financial ledger)
+      match /purchases/{purchaseId} {
+        allow get: if isValidId(householdId) && isValidId(purchaseId) && isHouseholdMember(householdId);
+        allow list: if isHouseholdMember(householdId);
+        allow create: if isValidId(householdId) && isValidId(purchaseId)
+          && isHouseholdMember(householdId)
+          && isValidPurchase(incoming())
+          && incoming().authorUid == request.auth.uid
+          && incoming().purchasedAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(householdId) && isValidId(purchaseId) && isHouseholdOwner(householdId);
+      }
+
+      // Shared Multi-Device Weekly Meal Planner Slots
+      match /mealPlanSlots/{slotId} {
+        allow get: if isValidId(householdId) && isValidId(slotId) && isHouseholdMember(householdId);
+        allow list: if isHouseholdMember(householdId);
+        allow create: if isValidId(householdId) && isValidId(slotId)
+          && isHouseholdMember(householdId)
+          && isValidMealPlanSlot(incoming())
+          && incoming().authorUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(householdId) && isValidId(slotId)
+          && isHouseholdMember(householdId)
+          && isValidMealPlanSlot(incoming())
+          && incoming().day == existing().day
+          && incoming().mealSlot == existing().mealSlot
+          && incoming().authorUid == existing().authorUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['recipe', 'updatedByProfile', 'updatedAt']);
+        allow delete: if isValidId(householdId) && isValidId(slotId) && isHouseholdMember(householdId);
+      }
+
+      // Shared Family Custom / AI Recipes
+      match /customRecipes/{recipeId} {
+        allow get: if isValidId(householdId) && isValidId(recipeId) && isHouseholdMember(householdId);
+        allow list: if isHouseholdMember(householdId);
+        allow create: if isValidId(householdId) && isValidId(recipeId)
+          && isHouseholdMember(householdId)
+          && isValidCustomRecipe(incoming())
+          && incoming().authorUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(householdId) && isValidId(recipeId)
+          && isHouseholdMember(householdId)
+          && isValidCustomRecipe(incoming())
+          && incoming().authorUid == existing().authorUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['recipe', 'addedByProfile', 'updatedAt']);
+        allow delete: if isValidId(householdId) && isValidId(recipeId) && isHouseholdMember(householdId);
+      }
+    }
+  }
+}

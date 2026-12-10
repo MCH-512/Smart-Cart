@@ -1,0 +1,94 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-canvas-light: #F8F8F5;
+  --color-canvas-dark: #11130F;
+  --color-surface-dark: #1A1D16;
+
+  --color-olive-50: #F4F7EE;
+  --color-olive-100: #E4ECD6;
+  --color-olive-200: #C8D9B0;
+  --color-olive-300: #A5C180;
+  --color-olive-400: #87AB5B;
+  --color-olive-500: #638538;
+  --color-olive-600: #4A6728;
+  --color-olive-700: #3A521E;
+  --color-olive-800: #2F4219;
+  --color-olive-900: #263616;
+  --color-olive-950: #141D0B;
+
+  --color-safran-50: #FEF9EC;
+  --color-safran-100: #FCEFC9;
+  --color-safran-200: #F8DC8E;
+  --color-safran-300: #F3C451;
+  --color-safran-400: #EBA928;
+  --color-safran-500: #D98E10;
+  --color-safran-600: #B86F09;
+  --color-safran-700: #93520A;
+  --color-safran-800: #784110;
+  --color-safran-900: #643611;
+  --color-safran-950: #391B05;
+}
+
+@layer base {
+  :root {
+    --font-display: 'Outfit', system-ui, sans-serif;
+    --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: contain;
+  }
+
+  body {
+    min-height: 100dvh;
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono, .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Smooth hover & surface micro-interactions (<= 200ms compositor-only) */
+.card-interactive {
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1), border-color 180ms ease;
+}
+
+.card-interactive:hover {
+  transform: translateY(-2px);
+}
+
+.card-interactive:active {
+  transform: scale(0.99);
+}
+
+/* Hide scrollbars on horizontal filter rails while keeping scrollability */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-interactive,
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
